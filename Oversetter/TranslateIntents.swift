@@ -18,12 +18,9 @@ extension Language: AppEnum {
             .hindi: "Hindi",
             .urdu: "Urdu",
             .persian: "Persian",
-            .danish: "Danish",
-            .swedish: "Swedish",
             .german: "German",
             .french: "French",
             .spanish: "Spanish",
-            .english: "English",
         ]
     }
 }

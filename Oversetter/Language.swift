@@ -8,12 +8,9 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
     case hindi
     case urdu
     case persian
-    case danish
-    case swedish
     case german
     case french
     case spanish
-    case english
 
     var id: String { rawValue }
 
@@ -25,12 +22,9 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .hindi: return "Hindi (हिन्दी)"
         case .urdu: return "Urdu (اردو)"
         case .persian: return "Persian (فارسی)"
-        case .danish: return "Danish"
-        case .swedish: return "Swedish"
         case .german: return "German"
         case .french: return "French"
         case .spanish: return "Spanish"
-        case .english: return "English"
         }
     }
 
@@ -42,12 +36,9 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .hindi: return "hin_Deva"
         case .urdu: return "urd_Arab"
         case .persian: return "pes_Arab"
-        case .danish: return "dan_Latn"
-        case .swedish: return "swe_Latn"
         case .german: return "deu_Latn"
         case .french: return "fra_Latn"
         case .spanish: return "spa_Latn"
-        case .english: return "eng_Latn"
         }
     }
 
@@ -59,12 +50,9 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .hindi: return "hi"
         case .urdu: return "ur"
         case .persian: return "fa"
-        case .danish: return "da"
-        case .swedish: return "sv"
         case .german: return "de"
         case .french: return "fr"
         case .spanish: return "es"
-        case .english: return "en"
         }
     }
 
@@ -76,12 +64,9 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .hindi: return "hi-IN"
         case .urdu: return "ur-PK"
         case .persian: return "fa-IR"
-        case .danish: return "da-DK"
-        case .swedish: return "sv-SE"
         case .german: return "de-DE"
         case .french: return "fr-FR"
         case .spanish: return "es-ES"
-        case .english: return "en-US"
         }
     }
 

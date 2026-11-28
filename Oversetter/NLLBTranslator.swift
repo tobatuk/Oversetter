@@ -87,7 +87,7 @@ actor NLLBTranslator {
 
         // Første prediksjon er ofte mye tregere (Core ML gjør siste klargjøring for Neural Engine
         // først da). Kjør en kort oversettelse nå, så brukerens første setning går raskt.
-        _ = try? translateSentence("Hei", from: .norwegian, to: .english)
+        _ = try? translateSentence("Hei", from: .norwegian, to: .bengali)
         logg("Oppvarming ferdig. Alt lastet.")
     }
 
