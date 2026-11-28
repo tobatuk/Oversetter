@@ -8,10 +8,14 @@ import WhisperKit
 /// Deretter fungerer den uten nett.
 @MainActor
 final class SpeechRecognizer {
-    /// "openai_whisper-small" er et godt kompromiss for norsk og bengali (ca. 250 MB).
-    /// Prøv "openai_whisper-large-v3-v20240930_turbo_632MB" for bedre kvalitet på nyere iPhoner,
-    /// eller "openai_whisper-base" om du vil ha noe raskere og mindre.
-    static let modelName = "openai_whisper-small"
+    /// Velger Whisper-modell etter hvor mye minne enheten har:
+    /// - 6 GB eller mer (iPad Pro M1/M2, nyere iPhone Pro): large-v3 turbo, best kvalitet for bengali (ca. 630 MB).
+    /// - Ellers: "openai_whisper-small", et kompromiss for norsk og bengali (ca. 250 MB).
+    /// "openai_whisper-base" er enda mindre og raskere om det skulle trengs.
+    static let modelName: String = {
+        let gigabyte = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
+        return gigabyte >= 5.5 ? "openai_whisper-large-v3-v20240930_turbo_632MB" : "openai_whisper-small"
+    }()
 
     private var whisper: WhisperKit?
     private var recorder: AVAudioRecorder?
@@ -31,7 +35,7 @@ final class SpeechRecognizer {
 
     func startRecording() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .allowBluetooth])
+        try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .allowBluetoothHFP])
         try session.setActive(true)
 
         // Whisper vil ha 16 kHz mono.

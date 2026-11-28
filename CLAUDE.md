@@ -12,7 +12,7 @@ App Store (NLLB er CC-BY-NC-4.0).
 - Mac med Apple Silicon, **Xcode 27.2**, system-Python 3.9.6 (fungerer).
 - Testtelefon: **iPhone XR** (3 GB minne), iOS 17, skal oppdateres til **iOS 18.7.12**.
 - **Gratis Apple-ID (Personal Team)**: appen må installeres på nytt hver 7. dag.
-  Lokalt Team-ID i prosjektfilen: `DEVELOPMENT_TEAM = 73QWLD48DH` (ikke committet).
+  Lokalt Team-ID i prosjektfilen: `DEVELOPMENT_TEAM` (settes lokalt i Xcode) (ikke committet).
 - GitHub: `tobatuk/oversetter`, gren `main`. Lokal mappe: `~/Documents/Oversetter`.
 
 ## Arkitektur
@@ -31,7 +31,7 @@ mikrofon → WhisperKit → tekst → NLLBTokenizer → NLLBEncoder → NLLBDeco
 | `Oversetter/TranslateIntents.swift` | Siri/Snarveier (App Intents) |
 | `Oversetter/TranslationViewModel.swift`, `ContentView.swift` | SwiftUI |
 | `scripts/convert_nllb.py` / `.sh` | Konverterer `facebook/nllb-200-distilled-600M` til Core ML |
-| `Oversetter.entitlements` | Increased Memory Limit + Extended Virtual Addressing |
+| `Oversetter.entitlements` | Increased Memory Limit (Extended Virtual Addressing støttes ikke av Personal Team) |
 
 Xcode-prosjektet bruker `PBXFileSystemSynchronizedRootGroup`: alle filer i `Oversetter/`
 blir automatisk med i appen. WhisperKit er en SPM-avhengighet (`>= 1.1.1`).
@@ -71,17 +71,26 @@ De lages med `./scripts/convert_nllb.sh` (8 bit, iOS 17, ca. 900 MB) eller
 
 ## Status og neste steg (per 28. november 2026)
 
-1. Brukeren oppdaterer iPhone XR til iOS 18 og kjører `./scripts/convert_nllb.sh --bits 4`.
-   Sjekk testoversettelsene skriptet skriver ut til slutt (kvaliteten skal være nær 8 bit).
-2. `⇧⌘K`, så `▶` i Xcode. Etter iOS-oppdatering kopierer Xcode «OS library symbols» på nytt (minutter).
-3. Hvis entitlements gir signeringsfeil med Personal Team: fjern
-   `extended-virtual-addressing` først, deretter evt. `increased-memory-limit`.
-4. Hvis mmap fortsatt feiler med 4 bit: vurder å legge embedding-oppslaget utenfor Core ML
-   (embeddingen på 256k×1024 ligger i begge modellene) eller `computeUnits = .cpuAndNeuralEngine`.
-5. Deretter: test tale (Whisper). På XR kan `openai_whisper-base` være nødvendig
-   (`SpeechRecognizer.modelName`).
-6. Mulige forbedringer: KV-cache i decoderen (raskere), lagre tokenizeren i et kompakt format
-   (32 MB JSON tar tid og minne å lese på XR).
+**iPhone XR er lagt til side.** Med 4 bit lastet tokenizer og encoder, men decoderen feilet med
+`Failed to build the model execution plan … error code: -4` på alle `computeUnits` (også `.cpuOnly`).
+Appen hadde bare ca. 1,8 GB ledig minne (`os_proc_available_memory`). Trolig for lite minne:
+embeddingen 256206×1024 ligger i begge modellene (i decoderen brukt både som oppslag og som `lm_head`).
+
+**Neste enhet: iPad Pro M1 eller M2** (8/16 GB). Tilrettelagt:
+- `TARGETED_DEVICE_FAMILY = "1,2"` (iPhone + iPad), innholdet begrenset til 720 pt bredde på iPad.
+- Deployment target iOS 18.0. Whisper-modell velges etter minne (`SpeechRecognizer.modelName`):
+  ≥ 5,5 GB → `openai_whisper-large-v3-v20240930_turbo_632MB`, ellers `openai_whisper-small`.
+- `NLLBTranslator.loadModel` prøver `.all` → `.cpuAndNeuralEngine` → `.cpuOnly` og logger
+  `[Oversetter] …` med tid og ledig minne. Feilmeldinger i appen kan kopieres.
+
+Steg for iPad:
+1. Lag 8-bit-modeller (bedre kvalitet enn 4 bit, ok på iPad): `./scripts/convert_nllb.sh`.
+2. Utviklermodus på iPad (dukker opp etter første tilkobling), velg iPaden som mål i Xcode, `⌘R`.
+3. Test oversettelse, så tale (Whisper lastes ned første gang, ca. 630 MB).
+
+Hvis XR skal prøves igjen: slå sammen encoder og decoder til én multifunction-modell (iOS 18) så
+embeddingen deles, eller legg embedding/`lm_head` utenfor Core ML. KV-cache i decoderen og kompakt
+tokenizer-format er fortsatt mulige forbedringer.
 
 ## Nyttig å vite
 
@@ -94,4 +103,5 @@ De lages med `./scripts/convert_nllb.sh` (8 bit, iOS 17, ca. 900 MB) eller
   `DEVELOPMENT_TEAM` i `project.pbxproj`. Sjekk `git status` / `git diff` før `git pull`, og
   bevar `DEVELOPMENT_TEAM`.
 - Ikke commit modellfiler eller `.venv/`.
-- Commit-meldinger og kodekommentarer er på norsk.
+- Commit-meldinger og kodekommentarer er på norsk. **Appens brukergrensesnitt er på engelsk**
+  (knapper, meldinger, Siri-fraser, mikrofontekst); loggmeldinger `[Oversetter]` er på norsk.

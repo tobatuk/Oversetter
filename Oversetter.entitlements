@@ -2,10 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Gir appen mer minne og større adresseområde, så NLLB-modellene (ca. 900 MB) kan lastes. -->
+	<!-- Gir appen mer minne, så NLLB-modellene kan lastes.
+	     (extended-virtual-addressing er fjernet: støttes ikke av gratis Personal Team.) -->
 	<key>com.apple.developer.kernel.increased-memory-limit</key>
-	<true/>
-	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
 	<true/>
 </dict>
 </plist>

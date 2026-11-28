@@ -18,15 +18,15 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Navn som vises i appen.
     var displayName: String {
         switch self {
-        case .norwegian: return "Norsk"
+        case .norwegian: return "Norwegian"
         case .bengali: return "Bengali (বাংলা)"
         case .hindi: return "Hindi (हिन्दी)"
         case .urdu: return "Urdu (اردو)"
-        case .persian: return "Farsi (فارسی)"
-        case .danish: return "Dansk"
-        case .swedish: return "Svensk"
-        case .german: return "Tysk"
-        case .english: return "Engelsk"
+        case .persian: return "Persian (فارسی)"
+        case .danish: return "Danish"
+        case .swedish: return "Swedish"
+        case .german: return "German"
+        case .english: return "English"
         }
     }
 

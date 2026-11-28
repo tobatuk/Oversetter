@@ -47,7 +47,7 @@ final class TranslationViewModel {
     /// Laster NLLB i bakgrunnen når appen starter, så første oversettelse går raskere.
     func preload() {
         Task {
-            status = .loading("Laster oversettelsesmodellen …")
+            status = .loading("Loading the translation model …")
             do {
                 try await Shared.translator.load()
                 status = .idle
@@ -62,7 +62,7 @@ final class TranslationViewModel {
         guard !text.isEmpty else { return }
         task?.cancel()
         task = Task {
-            status = .working("Oversetter …")
+            status = .working("Translating …")
             let start = Date()
             do {
                 let result = try await Shared.translator.translate(text, from: source, to: target)
@@ -98,31 +98,31 @@ final class TranslationViewModel {
         speaker.stop()
         Task {
             guard await speech.requestPermission() else {
-                status = .error("Appen har ikke tilgang til mikrofonen. Slå det på i Innstillinger.")
+                status = .error("The app has no access to the microphone. Turn it on in Settings.")
                 return
             }
             do {
                 try speech.startRecording()
                 status = .recording
             } catch {
-                status = .error("Kunne ikke starte opptak: \(error.localizedDescription)")
+                status = .error("Could not start recording: \(error.localizedDescription)")
             }
         }
     }
 
     private func stopRecording() {
         Task {
-            status = .working("Gjenkjenner tale … (første gang lastes Whisper ned)")
+            status = .working("Recognizing speech … (Whisper is downloaded the first time)")
             do {
                 let text = try await speech.stopAndTranscribe(language: source)
                 inputText = text
                 if text.isEmpty {
-                    status = .error("Hørte ingen tale. Prøv igjen.")
+                    status = .error("No speech detected. Please try again.")
                 } else {
                     translate()
                 }
             } catch {
-                status = .error("Talegjenkjenning feilet: \(error.localizedDescription)")
+                status = .error("Speech recognition failed: \(error.localizedDescription)")
             }
         }
     }
@@ -132,7 +132,7 @@ final class TranslationViewModel {
         if speaker.hasVoice(for: target) {
             speaker.speak(outputText, language: target)
         } else {
-            status = .error("Ingen stemme for \(target.displayName). Last ned under Innstillinger → Tilgjengelighet → Opplest innhold → Stemmer.")
+            status = .error("No voice for \(target.displayName). Download one in Settings → Accessibility → Spoken Content → Voices.")
         }
     }
 }

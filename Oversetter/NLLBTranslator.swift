@@ -1,5 +1,6 @@
 import Accelerate
 import CoreML
+import os
 import Foundation
 import NaturalLanguage
 
@@ -7,15 +8,18 @@ enum TranslatorError: LocalizedError {
     case missingModel(String)
     case tokenizer(String)
     case prediction(String)
+    case modelLoad(String)
 
     var errorDescription: String? {
         switch self {
         case .missingModel(let name):
-            return "Fant ikke \(name) i appen. Kjør scripts/convert_nllb.sh på Macen og bygg appen på nytt (se README)."
+            return "\(name) not found in the app. Run scripts/convert_nllb.sh on the Mac and rebuild the app (see README)."
         case .tokenizer(let message):
-            return "Tokenizer-feil: \(message)"
+            return "Tokenizer error: \(message)"
         case .prediction(let message):
-            return "Oversettelsesfeil: \(message)"
+            return "Translation error: \(message)"
+        case .modelLoad(let message):
+            return "Could not load the model:\n\(message)"
         }
     }
 }
@@ -50,12 +54,45 @@ actor NLLBTranslator {
             throw TranslatorError.missingModel("NLLBDecoder")
         }
 
-        let configuration = MLModelConfiguration()
-        configuration.computeUnits = .all // Core ML velger selv Neural Engine, GPU eller CPU
+        // Logg tid for hvert steg, så vi ser i Xcode-konsollen hvor lastingen eventuelt henger.
+        let start = Date()
+        func logg(_ tekst: String) {
+            let ledigMB = Double(os_proc_available_memory()) / 1_048_576
+            print(String(format: "[Oversetter] %@ (%.1f s, ledig minne %.0f MB)", tekst, Date().timeIntervalSince(start), ledigMB))
+        }
 
+        logg("Leser tokenizer …")
         tokenizer = try NLLBTokenizer(tokenizerURL: tokenizerURL)
-        encoder = try await MLModel.load(contentsOf: encoderURL, configuration: configuration)
-        decoder = try await MLModel.load(contentsOf: decoderURL, configuration: configuration)
+        logg("Tokenizer ferdig. Laster encoder …")
+        encoder = try await loadModel(encoderURL, navn: "encoder", logg: logg)
+        logg("Encoder ferdig. Laster decoder …")
+        decoder = try await loadModel(decoderURL, navn: "decoder", logg: logg)
+        logg("Decoder ferdig. Alt lastet.")
+    }
+
+    /// Prøver å laste en modell med stadig færre beregningsenheter.
+    /// På iPhone XR (3 GB) feilet decoderen med «Failed to build the model execution plan … error code: -4»
+    /// på alle varianter, trolig fordi minnet ikke strakk til. På iPad med M1/M2 skal første variant virke.
+    private func loadModel(_ url: URL, navn: String, logg: (String) -> Void) async throws -> MLModel {
+        let varianter: [(MLComputeUnits, String)] = [
+            (.all, "all compute units"),
+            (.cpuAndNeuralEngine, "CPU + Neural Engine"),
+            (.cpuOnly, "CPU only"),
+        ]
+        var feil: [String] = []
+        for (enheter, beskrivelse) in varianter {
+            let configuration = MLModelConfiguration()
+            configuration.computeUnits = enheter
+            do {
+                let model = try await MLModel.load(contentsOf: url, configuration: configuration)
+                logg("\(navn) lastet med \(beskrivelse)")
+                return model
+            } catch {
+                logg("\(navn) feilet med \(beskrivelse): \(error.localizedDescription)")
+                feil.append("\(navn), \(beskrivelse): \(error)")
+            }
+        }
+        throw TranslatorError.modelLoad(feil.joined(separator: "\n\n"))
     }
 
     /// Oversetter tekst. Teksten deles i setninger som oversettes én og én.
@@ -74,7 +111,7 @@ actor NLLBTranslator {
 
     private func translateSentence(_ sentence: String, from source: Language, to target: Language) throws -> String {
         guard let encoder, let decoder, let tokenizer else {
-            throw TranslatorError.prediction("Modellen er ikke lastet")
+            throw TranslatorError.prediction("The model is not loaded")
         }
         let n = Self.maxTokens
 
@@ -92,7 +129,7 @@ actor NLLBTranslator {
             "attention_mask": MLFeatureValue(multiArray: attentionMask),
         ]))
         guard let hiddenStates = encoderOutput.featureValue(for: "encoder_hidden_states")?.multiArrayValue else {
-            throw TranslatorError.prediction("Encoderen ga ikke noe resultat")
+            throw TranslatorError.prediction("The encoder returned no result")
         }
 
         // 3. Decoder-løkke: starter med </s> [målspråk] og legger til ett token om gangen.
@@ -111,7 +148,7 @@ actor NLLBTranslator {
                 "position": MLFeatureValue(multiArray: position),
             ]))
             guard let logits = decoderOutput.featureValue(for: "logits")?.multiArrayValue else {
-                throw TranslatorError.prediction("Decoderen ga ikke noe resultat")
+                throw TranslatorError.prediction("The decoder returned no result")
             }
 
             let next = Self.argmax(logits, excluding: [NLLBTokenizer.padId, NLLBTokenizer.bosId, NLLBTokenizer.unkId])

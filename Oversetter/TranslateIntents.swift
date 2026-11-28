@@ -9,39 +9,39 @@ import Foundation
 // Begge vises også i Snarveier-appen, der de kan kombineres med f.eks. «Dikter tekst» og «Les opp tekst».
 
 extension Language: AppEnum {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Språk" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Language" }
 
     static var caseDisplayRepresentations: [Language: DisplayRepresentation] {
         [
-            .norwegian: "Norsk",
+            .norwegian: "Norwegian",
             .bengali: "Bengali",
             .hindi: "Hindi",
             .urdu: "Urdu",
-            .persian: "Farsi",
-            .danish: "Dansk",
-            .swedish: "Svensk",
-            .german: "Tysk",
-            .english: "Engelsk",
+            .persian: "Persian",
+            .danish: "Danish",
+            .swedish: "Swedish",
+            .german: "German",
+            .english: "English",
         ]
     }
 }
 
 /// Oversetter en tekst uten å åpne appen.
 struct TranslateTextIntent: AppIntent {
-    static var title: LocalizedStringResource = "Oversett tekst"
-    static var description = IntentDescription("Oversetter tekst lokalt på telefonen med NLLB.")
+    static var title: LocalizedStringResource = "Translate Text"
+    static var description = IntentDescription("Translates text on the phone with NLLB, fully offline.")
 
-    @Parameter(title: "Tekst", requestValueDialog: "Hva vil du oversette?")
+    @Parameter(title: "Text", requestValueDialog: "What do you want to translate?")
     var text: String
 
-    @Parameter(title: "Fra", default: .norwegian)
+    @Parameter(title: "From", default: .norwegian)
     var source: Language
 
-    @Parameter(title: "Til", default: .bengali)
+    @Parameter(title: "To", default: .bengali)
     var target: Language
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Oversett \(\.$text) fra \(\.$source) til \(\.$target)")
+        Summary("Translate \(\.$text) from \(\.$source) to \(\.$target)")
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
@@ -52,14 +52,14 @@ struct TranslateTextIntent: AppIntent {
 
 /// Åpner appen og starter opptak med valgt språkpar.
 struct ListenIntent: AppIntent {
-    static var title: LocalizedStringResource = "Snakk og oversett"
-    static var description = IntentDescription("Åpner Oversetter og begynner å lytte.")
+    static var title: LocalizedStringResource = "Speak and Translate"
+    static var description = IntentDescription("Opens Oversetter and starts listening.")
     static var openAppWhenRun = true
 
-    @Parameter(title: "Fra", default: .norwegian)
+    @Parameter(title: "From", default: .norwegian)
     var source: Language
 
-    @Parameter(title: "Til", default: .bengali)
+    @Parameter(title: "To", default: .bengali)
     var target: Language
 
     @MainActor
@@ -95,19 +95,19 @@ struct OversetterShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: TranslateTextIntent(),
             phrases: [
-                "Oversett med \(.applicationName)",
-                "Oversett til \(\.$target) med \(.applicationName)",
+                "Translate with \(.applicationName)",
+                "Translate to \(\.$target) with \(.applicationName)",
             ],
-            shortTitle: "Oversett tekst",
+            shortTitle: "Translate Text",
             systemImageName: "character.bubble"
         )
         AppShortcut(
             intent: ListenIntent(),
             phrases: [
-                "Snakk \(\.$target) med \(.applicationName)",
+                "Speak \(\.$target) with \(.applicationName)",
                 "Start \(.applicationName)",
             ],
-            shortTitle: "Snakk og oversett",
+            shortTitle: "Speak and Translate",
             systemImageName: "mic.fill"
         )
     }

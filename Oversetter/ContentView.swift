@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @State private var model = TranslationViewModel()
@@ -15,16 +16,19 @@ struct ContentView: View {
                     outputCard
                 }
                 .padding()
+                // På iPad blir det for bredt å bruke hele skjermen; hold innholdet i en lesbar kolonne.
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Oversetter")
+            .navigationTitle("Translator")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Toggle(isOn: $model.speakAutomatically) {
                         Image(systemName: model.speakAutomatically ? "speaker.wave.2.fill" : "speaker.slash")
                     }
                     .toggleStyle(.button)
-                    .accessibilityLabel("Les opp automatisk")
+                    .accessibilityLabel("Read aloud automatically")
                 }
             }
         }
@@ -51,13 +55,13 @@ struct ContentView: View {
             }
             .buttonStyle(.bordered)
             .clipShape(Circle())
-            .accessibilityLabel("Bytt språk")
+            .accessibilityLabel("Swap languages")
             languagePicker(selection: $model.target)
         }
     }
 
     private func languagePicker(selection: Binding<Language>) -> some View {
-        Picker("Språk", selection: selection) {
+        Picker("Language", selection: selection) {
             ForEach(Language.allCases) { language in
                 Text(language.displayName).tag(language)
             }
@@ -73,7 +77,7 @@ struct ContentView: View {
             Text(model.source.displayName)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            TextField("Skriv eller snakk …", text: $model.inputText, axis: .vertical)
+            TextField("Type or speak …", text: $model.inputText, axis: .vertical)
                 .lineLimit(3...8)
                 .font(.title3)
                 .focused($inputFocused)
@@ -91,7 +95,7 @@ struct ContentView: View {
                 inputFocused = false
                 model.toggleRecording()
             } label: {
-                Label(model.isRecording ? "Stopp" : "Snakk",
+                Label(model.isRecording ? "Stop" : "Speak",
                       systemImage: model.isRecording ? "stop.fill" : "mic.fill")
                     .frame(maxWidth: .infinity)
             }
@@ -103,7 +107,7 @@ struct ContentView: View {
                 inputFocused = false
                 model.translate()
             } label: {
-                Label("Oversett", systemImage: "character.bubble")
+                Label("Translate", systemImage: "character.bubble")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
@@ -117,7 +121,7 @@ struct ContentView: View {
         switch model.status {
         case .idle:
             if let duration = model.lastDuration {
-                Text(String(format: "Oversatt på %.1f s, helt lokalt", duration))
+                Text(String(format: "Translated in %.1f s, fully on-device", duration))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -127,14 +131,29 @@ struct ContentView: View {
                 Text(message).font(.callout)
             }
         case .recording:
-            Label("Lytter … trykk Stopp når du er ferdig", systemImage: "waveform")
+            Label("Listening … tap Stop when you are done", systemImage: "waveform")
                 .font(.callout)
                 .foregroundStyle(.red)
                 .symbolEffect(.variableColor.iterative)
         case .error(let message):
-            Label(message, systemImage: "exclamationmark.triangle")
+            VStack(alignment: .leading, spacing: 8) {
+                Label {
+                    // Kan markeres (trykk og hold) og kopieres.
+                    Text(message).textSelection(.enabled)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
                 .font(.callout)
                 .foregroundStyle(.orange)
+
+                Button {
+                    UIPasteboard.general.string = message
+                } label: {
+                    Label("Copy error message", systemImage: "doc.on.doc")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         }
     }
 
@@ -147,12 +166,12 @@ struct ContentView: View {
                 Spacer()
                 if !model.outputText.isEmpty {
                     Button { model.speak() } label: { Image(systemName: "speaker.wave.2") }
-                        .accessibilityLabel("Les opp")
+                        .accessibilityLabel("Read aloud")
                     Button { UIPasteboard.general.string = model.outputText } label: { Image(systemName: "doc.on.doc") }
-                        .accessibilityLabel("Kopier")
+                        .accessibilityLabel("Copy")
                 }
             }
-            Text(model.outputText.isEmpty ? "Oversettelsen kommer her" : model.outputText)
+            Text(model.outputText.isEmpty ? "The translation appears here" : model.outputText)
                 .font(.title3)
                 .foregroundStyle(model.outputText.isEmpty ? .tertiary : .primary)
                 .textSelection(.enabled)

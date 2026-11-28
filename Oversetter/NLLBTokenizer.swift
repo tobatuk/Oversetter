@@ -36,7 +36,7 @@ final class NLLBTokenizer {
                 let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                 let model = root["model"] as? [String: Any]
             else {
-                throw TranslatorError.tokenizer("tokenizer.json mangler «model»")
+                throw TranslatorError.tokenizer("tokenizer.json is missing \"model\"")
             }
 
             let type = model["type"] as? String ?? ""
@@ -80,7 +80,7 @@ final class NLLBTokenizer {
                 }
                 maxPieceLength = min(maxPieceLength, 32)
             } else {
-                throw TranslatorError.tokenizer("tokenizer.json har ukjent format («\(type)»)")
+                throw TranslatorError.tokenizer("tokenizer.json has an unknown format (\"\(type)\")")
             }
 
             // Spesialtokens og språkkoder (f.eks. "nob_Latn") ligger i added_tokens.
@@ -100,7 +100,7 @@ final class NLLBTokenizer {
     /// Token-id for en språkkode, f.eks. "ben_Beng".
     func languageId(_ code: String) throws -> Int {
         guard let id = pieceToId[code] else {
-            throw TranslatorError.tokenizer("Fant ikke språkkoden \(code) i tokenizeren")
+            throw TranslatorError.tokenizer("Language code \(code) not found in the tokenizer")
         }
         return id
     }
