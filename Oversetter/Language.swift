@@ -2,7 +2,7 @@ import Foundation
 
 /// Språkene appen støtter. Alle finnes i NLLB-200 og Whisper.
 /// For å legge til et språk: legg til en case og fyll inn de tre kodene.
-enum Language: String, CaseIterable, Identifiable, Codable {
+enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
     case norwegian
     case bengali
     case hindi
