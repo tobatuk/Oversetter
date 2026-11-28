@@ -1,7 +1,7 @@
 # Oversetter – prosjektnotater for Claude
 
 iPhone-app som oversetter mellom norsk og bengali (også hindi, urdu, farsi, dansk,
-svensk, tysk, engelsk) **helt lokalt på telefonen**. Privat hobbyprosjekt, skal ikke i
+svensk, tysk, fransk, spansk, engelsk) **helt lokalt på telefonen**. Privat hobbyprosjekt, skal ikke i
 App Store (NLLB er CC-BY-NC-4.0).
 
 ## Om brukeren

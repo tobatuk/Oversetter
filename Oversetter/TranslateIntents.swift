@@ -21,6 +21,8 @@ extension Language: AppEnum {
             .danish: "Danish",
             .swedish: "Swedish",
             .german: "German",
+            .french: "French",
+            .spanish: "Spanish",
             .english: "English",
         ]
     }

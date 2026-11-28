@@ -11,6 +11,8 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
     case danish
     case swedish
     case german
+    case french
+    case spanish
     case english
 
     var id: String { rawValue }
@@ -26,6 +28,8 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .danish: return "Danish"
         case .swedish: return "Swedish"
         case .german: return "German"
+        case .french: return "French"
+        case .spanish: return "Spanish"
         case .english: return "English"
         }
     }
@@ -41,6 +45,8 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .danish: return "dan_Latn"
         case .swedish: return "swe_Latn"
         case .german: return "deu_Latn"
+        case .french: return "fra_Latn"
+        case .spanish: return "spa_Latn"
         case .english: return "eng_Latn"
         }
     }
@@ -56,6 +62,8 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .danish: return "da"
         case .swedish: return "sv"
         case .german: return "de"
+        case .french: return "fr"
+        case .spanish: return "es"
         case .english: return "en"
         }
     }
@@ -71,6 +79,8 @@ enum Language: String, CaseIterable, Identifiable, Codable, Sendable {
         case .danish: return "da-DK"
         case .swedish: return "sv-SE"
         case .german: return "de-DE"
+        case .french: return "fr-FR"
+        case .spanish: return "es-ES"
         case .english: return "en-US"
         }
     }
