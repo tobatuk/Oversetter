@@ -59,14 +59,35 @@ class Decoder(torch.nn.Module):
 
 
 def quantize(mlmodel, bits: int):
+    """8 bit: per kanal, virker fra iOS 17 (ca. 900 MB).
+    4 bit: per blokk på 32 verdier, krever iOS 18 (ca. 450 MB, for telefoner med lite minne som iPhone XR)."""
     import coremltools.optimize as cto
 
     if bits >= 16:
         return mlmodel
-    config = cto.coreml.OptimizationConfig(
-        global_config=cto.coreml.OpLinearQuantizerConfig(mode="linear_symmetric", dtype="int8")
-    )
-    return cto.coreml.linear_quantize_weights(mlmodel, config)
+    if bits == 4:
+        op_config = cto.coreml.OpLinearQuantizerConfig(
+            mode="linear_symmetric", dtype="int4", granularity="per_block", block_size=32
+        )
+    else:
+        op_config = cto.coreml.OpLinearQuantizerConfig(mode="linear_symmetric", dtype="int8")
+    return cto.coreml.linear_quantize_weights(mlmodel, cto.coreml.OptimizationConfig(global_config=op_config))
+
+
+def fix_zero_rows(model):
+    """NLLB har rader som bare er null (for <pad> og for posisjonen til <pad>).
+    Kvantisering deler på største verdi i raden, og 0/0 gir NaN. En bitteliten verdi
+    i stedet for null endrer ikke oversettelsen, fordi disse radene alltid er maskert bort."""
+    with torch.no_grad():
+        tensors = [model.model.shared.weight]
+        for part in (model.model.encoder, model.model.decoder):
+            weights = getattr(part.embed_positions, "weights", None)
+            if weights is not None:
+                tensors.append(weights)
+        for tensor in tensors:
+            zero_rows = (tensor == 0).all(dim=1)
+            if zero_rows.any():
+                tensor[zero_rows] = 1e-4
 
 
 def pad(ids: list[int], value: int) -> list[int]:
@@ -78,7 +99,8 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "Oversetter" / "Models"))
-    parser.add_argument("--bits", type=int, default=8, choices=[8, 16], help="8 = komprimert (anbefalt), 16 = full float16")
+    parser.add_argument("--bits", type=int, default=8, choices=[4, 8, 16],
+                        help="8 = komprimert (anbefalt), 4 = ekstra liten for iPhone XR o.l. (krever iOS 18), 16 = full float16")
     parser.add_argument("--skip-test", action="store_true")
     args = parser.parse_args()
 
@@ -89,6 +111,7 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
     model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_ID, attn_implementation="eager", torch_dtype=torch.float32)
     model.eval()
+    fix_zero_rows(model)
     pad_id = tokenizer.pad_token_id
     eos_id = tokenizer.eos_token_id
     d_model = model.config.d_model
@@ -111,7 +134,7 @@ def main():
         traced_decoder = torch.jit.trace(decoder, (decoder_ids, hidden, attention_mask, position))
 
     precision = ct.precision.FLOAT16
-    target = ct.target.iOS17
+    target = ct.target.iOS18 if args.bits == 4 else ct.target.iOS17
 
     print("Konverterer encoder til Core ML …")
     ml_encoder = ct.convert(

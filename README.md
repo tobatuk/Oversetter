@@ -48,6 +48,17 @@ Dette laster ned NLLB fra Hugging Face, konverterer den til Core ML og komprimer
 
 Får du feil om Python, kjør `xcode-select --install` først.
 
+### Eldre iPhone med lite minne (f.eks. iPhone XR)
+
+Standardmodellen er ca. 900 MB. På telefoner med 3 GB minne kan lastingen feile med
+«Unable to mmap file … weight.bin». Lag da en 4-bit-versjon på ca. 450 MB:
+
+```bash
+./scripts/convert_nllb.sh --bits 4
+```
+
+4-bit-versjonen krever **iOS 18** på telefonen, og oversettelsene blir litt mindre presise.
+
 ## Steg 3: Kjør appen på iPhonen
 
 1. Dobbeltklikk `Oversetter.xcodeproj` for å åpne i Xcode. Xcode henter WhisperKit automatisk første gang (vent til «Resolving packages» er ferdig).
@@ -113,6 +124,7 @@ Legg til en ny `case` i `Language.swift` med kodene for NLLB ([full liste](https
 
 | Problem | Løsning |
 |---|---|
+| «Unable to mmap file … weight.bin» | For lite minne på telefonen. Bruk `--bits 4` (se over) |
 | «Fant ikke NLLBEncoder i appen» | Kjør `./scripts/convert_nllb.sh`, og bygg appen på nytt |
 | Appen krasjer ved oppstart på eldre iPhone | For lite minne. Lukk andre apper, eller prøv en nyere telefon |
 | «Untrusted developer» | Innstillinger → Generelt → VPN og enhetsadministrasjon → stol på sertifikatet |
