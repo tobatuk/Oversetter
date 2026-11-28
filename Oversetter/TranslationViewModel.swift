@@ -62,14 +62,20 @@ final class TranslationViewModel {
         guard !text.isEmpty else { return }
         task?.cancel()
         task = Task {
-            status = .working("Translating …")
-            let start = Date()
             do {
+                // Vent på at modellene er lastet før klokka starter, så tiden bare måler oversettelsen.
+                if await !Shared.translator.isLoaded {
+                    status = .working("Loading the translation model …")
+                    try await Shared.translator.load()
+                }
+                status = .working("Translating …")
+                let start = Date()
                 let result = try await Shared.translator.translate(text, from: source, to: target)
                 outputText = result
                 lastDuration = Date().timeIntervalSince(start)
                 status = .idle
-                if speakAutomatically { speak() }
+                // Les bare opp automatisk når enheten har en stemme (persisk og urdu mangler på iPadOS).
+                if speakAutomatically && canSpeakTarget { speak() }
             } catch is CancellationError {
                 status = .idle
             } catch {
@@ -112,9 +118,11 @@ final class TranslationViewModel {
 
     private func stopRecording() {
         Task {
-            status = .working("Recognizing speech … (Whisper is downloaded the first time)")
+            status = .working("Recognizing speech …")
             do {
-                let text = try await speech.stopAndTranscribe(language: source)
+                let text = try await speech.stopAndTranscribe(language: source) { [weak self] melding in
+                    self?.status = .working(melding)
+                }
                 inputText = text
                 if text.isEmpty {
                     status = .error("No speech detected. Please try again.")
@@ -126,6 +134,9 @@ final class TranslationViewModel {
             }
         }
     }
+
+    /// Om enheten har en stemme for målspråket. Brukes for å skjule høyttalerknappen.
+    var canSpeakTarget: Bool { speaker.hasVoice(for: target) }
 
     func speak() {
         guard !outputText.isEmpty else { return }

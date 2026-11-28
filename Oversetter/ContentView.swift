@@ -165,8 +165,10 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if !model.outputText.isEmpty {
-                    Button { model.speak() } label: { Image(systemName: "speaker.wave.2") }
-                        .accessibilityLabel("Read aloud")
+                    if model.canSpeakTarget {
+                        Button { model.speak() } label: { Image(systemName: "speaker.wave.2") }
+                            .accessibilityLabel("Read aloud")
+                    }
                     Button { UIPasteboard.general.string = model.outputText } label: { Image(systemName: "doc.on.doc") }
                         .accessibilityLabel("Copy")
                 }

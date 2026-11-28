@@ -58,7 +58,19 @@ De lages med `./scripts/convert_nllb.sh` (8 bit, iOS 17, ca. 900 MB) eller
   Hugging Face `tokenizers` på brukerens ekte `tokenizer.json`, 15 setninger på 7 språk.
 - Den grådige dekodingsløkken gir samme resultat som Hugging Face `generate` (testet på liten modell).
 - 4-bit-konverteringen kjører gjennom og gir spec-versjon 9 (iOS 18) med riktige inn/ut-navn.
-- **Ikke** verifisert: at appen faktisk oversetter på telefon, ytelse, Whisper på XR, Siri.
+- **Appen oversetter på iPad Pro (M1/M2) med 8-bit-modellene**, 28. nov. 2026: nob→ben ga riktige setninger
+  («হ্যালো, আপনি কেমন আছেন?», «আমি সন্ধ্যায় বই পড়তে পছন্দ করি।»).
+- **Tale virker på iPad**: Whisper large-v3 turbo, «Hvor ligger togstasjonen?» → «ট্রেন স্টেশন কোথায়?».
+  Første nedlasting hang seg én gang (0 % CPU/nett); etter omstart med fremdriftsvisning gikk det.
+- **Fart på iPad**: kort setning oversettes på **0,7 s** (8 bit, uten KV-cache) når modellene er lastet.
+  Første gang etter installasjon tok ca. 58 s fordi tiden inkluderte modell-lasting (rettet: klokka starter
+  etter `load()`, og `NLLBTranslator.loadTask` hindrer dobbel lasting ved actor-reentrancy).
+- **Oppstart på iPad** (8 bit, etter ny installasjon): tokenizer 1,8 s, encoder 15 s, decoder 21 s,
+  totalt 38,5 s, begge med `.all`. Minnebruk ca. 1 GB (ledig 8168 → 7142 MB).
+- **Talesyntese på iPadOS**: bengali-stemme finnes; **persisk og urdu finnes ikke**. Høyttalerknappen
+  skjules og automatisk opplesning hoppes over når stemme mangler (`TranslationViewModel.canSpeakTarget`).
+- Første prediksjon etter installasjon tar ca. 50 s (Core ML-klargjøring); appen varmer opp med «Hei» i `loadModels()`.
+- **Ikke** verifisert: Siri, appen på iPhone XR, oppstartstid når appen åpnes fra hjemskjermen.
 
 ## Historikk – problemer som er løst
 

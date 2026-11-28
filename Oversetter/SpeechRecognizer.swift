@@ -23,10 +23,65 @@ final class SpeechRecognizer {
 
     var isRecording: Bool { recorder?.isRecording ?? false }
 
-    func load() async throws {
+    /// Med mye minne trengs ikke «prewarm» (den senker bare toppbruken av minne, men dobler lastetiden).
+    private static let usePrewarm: Bool = ProcessInfo.processInfo.physicalMemory < 5_900_000_000
+
+    /// Laster ned (første gang) og laster Whisper. `progress` får meldinger som vises i appen.
+    func load(progress: @escaping @MainActor @Sendable (String) -> Void = { _ in }) async throws {
         guard whisper == nil else { return }
-        let config = WhisperKitConfig(model: Self.modelName, verbose: false, prewarm: true, load: true, download: true)
-        whisper = try await WhisperKit(config)
+        let start = Date()
+
+        // 1. Nedlasting (hopper raskt over filer som allerede er lastet ned)
+        progress("Checking Whisper model …")
+        let folder = try await WhisperKit.download(variant: Self.modelName, progressCallback: { fremdrift in
+            let prosent = Int((fremdrift.fractionCompleted * 100).rounded())
+            Task { @MainActor in
+                progress("Downloading Whisper: \(prosent) % (about 630 MB, only the first time)")
+            }
+        })
+        print(String(format: "[Oversetter] Whisper lastet ned/funnet (%.1f s)", Date().timeIntervalSince(start)))
+
+        // 2. Klargjøring og lasting. Første gang må iPadOS/iOS tilpasse modellen til Neural Engine,
+        //    det kan ta flere minutter uten at noe annet skjer. Vis derfor en klokke.
+        let config = WhisperKitConfig(
+            model: Self.modelName,
+            modelFolder: folder.path,
+            verbose: true, // WhisperKit skriver da fremdrift til Xcode-konsollen
+            logLevel: .info,
+            prewarm: false,
+            load: false,
+            download: false
+        )
+        let kit = try await WhisperKit(config)
+
+        if Self.usePrewarm {
+            try await withClock("Preparing Whisper", progress: progress) {
+                try await kit.prewarmModels()
+            }
+        }
+        try await withClock("Loading Whisper (the first time can take several minutes)", progress: progress) {
+            try await kit.loadModels()
+        }
+        whisper = kit
+        print(String(format: "[Oversetter] Whisper klar (%.1f s)", Date().timeIntervalSince(start)))
+    }
+
+    /// Kjører `work` og oppdaterer meldingen hvert sekund med tiden som har gått (f.eks. «… 1:05»).
+    private func withClock(
+        _ message: String,
+        progress: @escaping @MainActor @Sendable (String) -> Void,
+        _ work: () async throws -> Void
+    ) async throws {
+        let start = Date()
+        let clock = Task { @MainActor in
+            while !Task.isCancelled {
+                let sekunder = Int(Date().timeIntervalSince(start))
+                progress(String(format: "%@ … %d:%02d", message, sekunder / 60, sekunder % 60))
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        defer { clock.cancel() }
+        try await work()
     }
 
     func requestPermission() async -> Bool {
@@ -51,13 +106,17 @@ final class SpeechRecognizer {
     }
 
     /// Stopper opptaket og returnerer teksten som ble sagt.
-    func stopAndTranscribe(language: Language) async throws -> String {
+    func stopAndTranscribe(
+        language: Language,
+        progress: @escaping @MainActor @Sendable (String) -> Void = { _ in }
+    ) async throws -> String {
         recorder?.stop()
         recorder = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
 
-        try await load()
+        try await load(progress: progress)
         guard let whisper else { return "" }
+        progress("Recognizing speech …")
 
         let options = DecodingOptions(
             task: .transcribe,

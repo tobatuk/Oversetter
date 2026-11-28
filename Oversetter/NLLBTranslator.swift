@@ -41,8 +41,24 @@ actor NLLBTranslator {
 
     var isLoaded: Bool { encoder != nil && decoder != nil && tokenizer != nil }
 
+    /// Pågående lasting. Et `actor` kan slippe inn nye kall mens det venter (`await`), så uten denne
+    /// kunne to kall (oppstart + første oversettelse) laste modellene to ganger samtidig.
+    private var loadTask: Task<Void, Error>?
+
     func load() async throws {
-        guard !isLoaded else { return }
+        if isLoaded { return }
+        if let loadTask { return try await loadTask.value }
+        let task = Task { try await self.loadModels() }
+        loadTask = task
+        do {
+            try await task.value
+        } catch {
+            loadTask = nil // la neste forsøk prøve på nytt
+            throw error
+        }
+    }
+
+    private func loadModels() async throws {
 
         guard let tokenizerURL = Bundle.main.url(forResource: "tokenizer", withExtension: "json") else {
             throw TranslatorError.missingModel("tokenizer.json")
@@ -67,7 +83,12 @@ actor NLLBTranslator {
         encoder = try await loadModel(encoderURL, navn: "encoder", logg: logg)
         logg("Encoder ferdig. Laster decoder …")
         decoder = try await loadModel(decoderURL, navn: "decoder", logg: logg)
-        logg("Decoder ferdig. Alt lastet.")
+        logg("Decoder ferdig. Varmer opp …")
+
+        // Første prediksjon er ofte mye tregere (Core ML gjør siste klargjøring for Neural Engine
+        // først da). Kjør en kort oversettelse nå, så brukerens første setning går raskt.
+        _ = try? translateSentence("Hei", from: .norwegian, to: .english)
+        logg("Oppvarming ferdig. Alt lastet.")
     }
 
     /// Prøver å laste en modell med stadig færre beregningsenheter.
